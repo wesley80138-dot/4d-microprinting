@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffusion-guided 4D microprinting</title>
+<meta name="claude:search" content="Interactive explainer of diffusion-guided two-photon microprinting of liquid-crystal networks. A laser prints a structure layer by layer while rod-shaped molecules next to the printed wall tilt; sliders set the wait between layers and hatch spacing, then the print is washed and then either heated or loaded with dye and illuminated, so it bends. The wait between layers plays in real time. Dark animated science figure with playback controls, like an interactive paper figure.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#121820;--line:#243040;--ink:#e9edf2;--mute:#93a0b0;--laser:#ff5a4e;--up:#5fd0b4;--side:#d98be0;--warm:#f2c14e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:28px 0 18px}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px 48px;align-items:end}
+.cite{color:var(--laser);font-size:14px;font-weight:500;margin:0 0 6px}
+h1{font:600 clamp(32px,4.4vw,50px)/1.05 Literata,Georgia,serif;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.dek{color:#c3ccd7;font-size:17px;margin:0;max-width:60ch}
+@media(max-width:760px){header .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <p class="cite">Nature Communications 2026 · 17:6427 · Hsu, Tsou, Chou, Lin &amp; Cheng</p>
+      <h1>Wait, then lock the molecules in</h1>
+    </div>
+    <p class="dek">A two-photon laser prints a soft micro-actuator layer by layer. How long it waits before returning to write the next layer decides how far the liquid-crystal molecules beside the printed wall have turned, and that frozen tilt decides how the part bends when heated.</p>
+  </div>
+</header>
+
+<style>
+.stage{position:relative;background:#0d1218;border-block:1px solid var(--line)}
+.stage canvas{display:block;width:100%;height:auto}
+.info{position:absolute;left:max(16px,calc((100% - 1240px)/2 + 20px));top:14px;width:min(350px,calc(100% - 32px));background:rgba(14,19,26,.88);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13.5px;backdrop-filter:blur(4px)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.tab{font:inherit;font-size:12px;color:var(--mute);line-height:1.2;background:none;border:0;padding:4px 0;text-align:left;cursor:pointer;border-radius:4px}
+.tab:hover{color:var(--ink)}
+.tab[aria-pressed=true]{color:var(--warm)}
+.tab[aria-pressed=true] i b{background:var(--warm)}
+.tab i{display:block;height:3px;border-radius:2px;background:#2a3542;margin-bottom:5px;overflow:hidden}
+.tab i b{display:block;height:100%;width:0;background:var(--laser)}
+.tab.on{color:var(--ink);font-weight:600}
+.info h2{font-size:16px;margin:0 0 6px;font-weight:600}
+.info dl{display:grid;grid-template-columns:8.6em minmax(0,1fr);gap:3px 10px;margin:0;font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+.info dt{color:var(--mute)}
+.info dd{margin:0}
+.info .th{color:var(--side);font-weight:500}
+.info small{display:block;color:var(--mute);font-size:12px}
+.info .clk{color:var(--mute);font-family:"IBM Plex Mono",monospace;font-size:12px;margin-top:6px}
+@media(max-width:720px){.info{position:static;width:auto;margin:12px 16px;}}
+</style>
+<section class="stage" aria-label="Animated print simulation">
+  <canvas id="cv" width="1200" height="470" aria-label="Side view of a printed microstructure on glass surrounded by liquid-crystal molecules"></canvas>
+  <div class="info" id="info" aria-live="polite">
+    <div class="tabs" id="tabs"></div>
+    <h2 id="iTitle">Printing upright domain</h2>
+    <dl>
+      <dt>Second domain</dt><dd><span class="th" id="iTheta"></span><small id="iFrozen"></small></dd>
+      <dt>Temperature</dt><dd id="iTemp"></dd>
+      <dt>Tip bend</dt><dd id="iBend"></dd>
+      <dt>Order</dt><dd id="iOrder"></dd>
+    </dl>
+    <div class="clk" id="iClock"></div>
+    <div class="clk" id="iLoop">Click a stage above to loop it.</div>
+  </div>
+</section>
+
+<style>
+.ctl{padding:22px 0 8px}
+.ctl .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.9fr);gap:24px 40px}
+.lab{font-size:14px;color:var(--mute);margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lab strong{color:var(--ink);font-weight:600}
+.big{font:500 30px/1 "IBM Plex Mono",monospace;color:var(--laser)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--up),#8f9ab0 55%,var(--side) 80%,#ff7ab0)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--up),#8f9ab0 55%,var(--side) 80%,#ff7ab0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:5px solid var(--laser);margin-top:-8px}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:5px solid var(--laser)}
+.ticks{position:relative;height:34px;font:12px/1.3 "IBM Plex Mono",monospace;color:var(--mute)}
+.ticks span{position:absolute;top:0;white-space:nowrap}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.seg button{min-height:44px;background:transparent;border:0;cursor:pointer;color:var(--mute)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:#2a1617;color:var(--ink);box-shadow:inset 0 0 0 1px var(--laser)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.btn{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.btn.pri{background:var(--laser);border-color:var(--laser);color:#fff;font-weight:600}
+select{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:16px}
+.ctl .wrap.note{display:flex;gap:10px;align-items:baseline;color:#c3ccd7;font-size:14px;padding:6px 0 26px;flex-wrap:wrap}
+.note b{font-size:12px;font-weight:600;color:var(--warm);border:1px solid var(--warm);border-radius:20px;padding:1px 9px}
+@media(max-width:900px){.ctl .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctl .wrap>div:first-child{grid-column:1/-1}}
+@media(max-width:560px){.ctl .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="ctl" aria-label="Controls">
+  <div class="wrap">
+    <div>
+      <p class="lab"><span><strong>Laser return time</strong> · interval between layers</span><span class="big" id="ivOut">3.2 s</span></p>
+      <input type="range" id="iv" min="0.049" max="4" step="0.001" value="3.2" aria-label="Laser return time in seconds">
+      <div class="ticks"><span style="left:0">◂ 49 ms: single 20 µm line</span><span style="left:74.7%;transform:translateX(-50%)">| ~3 s bulk threshold</span><span style="right:0">4 s</span></div>
+    </div>
+    <div>
+      <p class="lab"><strong>Second domain stacks</strong></p>
+      <div class="seg" id="mode"><button id="mSide" data-v="side" aria-pressed="true">Build sideways →</button><button id="mUp" data-v="up" aria-pressed="false">Build upward ↑</button></div>
+      <p class="lab"><strong>Hatch spacing</strong> · step between passes</p>
+      <div class="seg" id="hatch"><button id="h2" data-v="0.2" aria-pressed="true">0.2 µm</button><button id="h4" data-v="0.4" aria-pressed="false">0.4 µm</button></div>
+    </div>
+    <div>
+      <p class="lab"><strong>Actuation</strong></p>
+      <div class="seg" id="act"><button id="aHeat" data-v="heat" aria-pressed="true">Heat</button><button id="aLight" data-v="light" aria-pressed="false">Dye + light</button></div>
+      <p class="lab"><strong>Playback</strong></p>
+      <div class="row"><button class="btn pri" id="play">Pause</button><button class="btn" id="restart">Restart print</button></div>
+      <p class="lab"><label for="spd"><strong>Playback speed</strong></label></p>
+      <select id="spd"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option></select>
+      <p class="lab" style="margin-top:8px">The second domain always plays in real time.</p>
+    </div>
+  </div>
+  <div class="wrap note"><b>Teaching model</b><span>Rod motion is schematic. Tilt timing is fitted to three reference states (see model notes below), not computed from a diffusion simulation.</span></div>
+</section>
+
+<style>
+.read{background:#10161d;border-top:1px solid var(--line);padding:36px 0 48px}
+.read .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:40px}
+.read h2{font:600 26px/1.15 Literata,Georgia,serif;margin:0 0 16px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.steps li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:12px;max-width:68ch}
+.steps li::before{content:"";width:12px;height:12px;border-radius:50%;margin-top:7px;background:var(--c)}
+.steps strong{display:block}
+.steps span{color:#c3ccd7}
+.cal{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0 12px}
+.cal th,.cal td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.cal th{color:var(--mute);font-weight:500}
+.cal td:last-child{font-family:"IBM Plex Mono",monospace;color:var(--side)}
+.read p{color:#c3ccd7;font-size:15px;margin:0 0 10px}
+@media(max-width:820px){.read .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="read">
+  <div class="wrap">
+    <div>
+      <h2>What the four stages show</h2>
+      <ol class="steps">
+        <li style="--c:var(--up)"><div><strong>Upright domain</strong><span>The laser writes horizontal lines from the glass upward. The precursor molecules stand vertically, so the network locks them in vertically. Monomers are drawn in through the outer wall as well, so the molecules just outside it start turning the other way, again weaker with distance. They are never frozen and are rinsed off later.</span></div></li>
+        <li style="--c:var(--side)"><div><strong>Second domain</strong><span>Polymerising a layer pulls monomers in from the surrounding precursor. While the laser is away, that inflow turns the molecules next to the fresh wall. The turn is strongest at the wall and fades over the next few columns (roughly 90°, 70°, 50°, 30°, 20°, 10° in the fully turned case), so the molecules further out are already partly turned when the wall reaches them. When the laser returns, the tilt the adjacent column has reached is frozen. A longer wait means a stronger tilt. This stage plays in real time: the laser first waits one return time beside the upright wall, then writes each pass quickly and really waits the set return time again while the molecules turn. The beam is about 1 µm wide and each pass steps forward by 1/5 of it (0.2 µm), so most of the beam re-exposes network that is already cured.</span></div></li>
+        <li style="--c:#7fa6d9"><div><strong>Wash</strong><span>The unpolymerised precursor is rinsed off, leaving the two-domain network on the glass.</span></div></li>
+        <li style="--c:var(--laser)"><div><strong>Heat</strong><span>Above the onset temperature the network contracts along the molecular direction. The upright side shortens more in height than the tilted side, so the part bends toward the upright side. Each mesogen is held to the network by a crosslinker at one tail only; its other end is free. Heat makes the free ends swing, each by a different amount, so their sideways range grows and their range along the director shrinks (inset). The molecules jiggle strongly and lose order: they swing off their frozen direction, which is what drives the contraction. On cooling the order and the shape come back. The near-zero-tilt case barely bends.</span></div></li>
+        <li style="--c:#ff9a3c"><div><strong>Or: dye + light</strong><span>After development, the network is soaked in an azo dye. The dye goes in after printing, so it does not disturb the alignment. Illumination is absorbed by the dye and heats the network from inside, which gives the same contraction and bend without a hot plate. Switching the light off lets it relax.</span></div></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Model notes</h2>
+      <table class="cal">
+        <thead><tr><th>Return time</th><th>Hatch</th><th>Frozen tilt</th></tr></thead>
+        <tbody><tr><td>3.2 s</td><td>0.2 µm</td><td>85° in every pass · uniform</td></tr><tr><td>3.2 s</td><td>0.4 µm</td><td>85 / 66 / 47° · avg 66°</td></tr><tr><td>1.4 s</td><td>0.4 µm</td><td>10 / 8 / 6° · avg 8°</td></tr></tbody>
+      </table>
+      <p>The column right at the wall turns as θ(t) = 88°[1 − exp(−(t/2.37 s)<sup>4.03</sup>)]. Further out, the tilt falls off as 90 : 70 : 50 : 30 : 20 : 10.</p>
+      <p>Hatch spacing sets how much of that gradient one pass locks in. The written line is about 1 µm wide. With a 0.2 µm step, each pass adds only the front band, which is the most-turned one, so every pass freezes the same angle. With a 0.4 µm step, each pass cures three bands at once (90 : 70 : 50), so the alignment is slightly uneven and its average is lower.</p>
+      <p>Heating: contraction starts at 105 °C and reaches 20 % at 220 °C. Bend ≈ 1.14° per % contraction × A, where A is the mean sin²θ of the frozen bands times the order left by their spread. With 0.2 µm every band is the same, so A ≈ 0.99 and the bend reaches about 23° at 220 °C. With 0.4 µm the bands differ (85 / 66 / 47°), so A ≈ 0.70 and the bend reaches only about 16°. Thermal agitation is drawn as each rod jiggling around its director, growing with temperature, plus a lasting spread that grows with contraction; together they reach about ±50° at 220 °C and vanish on cooling.</p>
+      <p>Dye + light is schematic: the light is treated as a local heat source (rises to about 220 °C with a 1.2 s time constant, then relaxes with 0.8 s once off). The same contraction and bend model then applies. Wavelength and intensity are not modelled.</p>
+      <p>“Build upward” is schematic: monomers flow along the already-vertical molecules, so the model keeps the tilt small and shows no bend.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const W = 1200, H = 470, BASE = 430, CW = 26, RH = 28, ROWS = 11, NL = 6;
+const ROWT = 0.45, WASH = 3, HEAT = 14, HOLD = 2;
+const PAL = ['#f2d06b','#f5dc85','#efc65a','#f0c08f','#f7e08f','#ecc777'];
+const $ = id => document.getElementById(id);
+
+const st = { loop: null, iv: 3.2, mode: 'side', hatch: 0.2, act: 'heat', speed: 3, playing: true, T: 0 };
+
+// read #state from hash-free storage-free defaults; keep url clean
+// tilt reached by the column right at the wall after waiting t seconds
+const TMAX = 88, TAU = 2.37, K = 4.03;
+const theta = t => t <= 0 ? 0 : TMAX * (1 - Math.exp(-Math.pow(t / TAU, K)));
+// the written line is ~5 columns wide; a 0.2 µm step adds only the front band, a 0.4 µm step cures three bands per pass
+const CPP = () => st.hatch === '0.4' ? 3 : 1, NP = () => NL / CPP();
+const thEff = t => st.mode === 'up' ? theta(t) * 0.12 : theta(t);
+const word = a => a < 3 ? 'stays upright' : a < 20 ? 'slight tilt' : a < 50 ? 'moderate tilt' : a < 75 ? 'strong tilt' : 'almost in-plane';
+
+// geometry
+let X0, upRows, rods = [];
+function layout() {
+  X0 = st.mode === 'side' ? 600 - 6 * CW : 600 - 3 * CW;
+  upRows = st.mode === 'side' ? ROWS : 5;
+}
+function rnd(s) { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+function buildRods() {
+  rods = [];
+  const iMin = Math.floor(-X0 / CW) - 1, iMax = Math.ceil((W - X0) / CW);
+  let n = 0;
+  for (let j = 0; BASE - 14 - RH * j > -10; j++) for (let i = iMin; i <= iMax; i++) {
+    n++;
+    const r = { i, j, x: X0 + 13 + CW * i + (rnd(n) - .5) * 4, y: BASE - 14 - RH * j + (rnd(n + 9) - .5) * 5,
+      c: PAL[Math.floor(rnd(n + 3) * PAL.length)], j0: (rnd(n + 5) - .5) * 10, jf: (rnd(n + 7) - .5) * 6, dz: (rnd(n + 11) - .5) * 2, wp: rnd(n + 13) * 6.28, a: 0, role: null, k: 0, f: 0, tw: Infinity };
+    r.a = r.j0;
+    if (st.mode === 'side') {
+      if (j < ROWS && i >= 0 && i < 6) { r.role = 'up'; r.tw = (j + i / 6) * ROWT; }
+      else if (j < ROWS && i >= 6 && i < 6 + NL) { r.role = 'sd'; r.k = i - 6; r.f = j / ROWS; }
+      else if (j < ROWS && i >= 6 + NL) { r.k = i - 6; r.f = j / ROWS; }
+    } else {
+      if (i >= 0 && i < 6 && j < 5) { r.role = 'up'; r.tw = (j + i / 6) * ROWT; }
+      else if (i >= 0 && i < 6 && j >= 5 && j < 5 + NL) { r.role = 'sd'; r.k = j - 5; r.f = i / 6; }
+      else if (i >= 0 && i < 6 && j >= 5 + NL) { r.k = j - 5; r.f = i / 6; }
+    }
+    r.lane = st.mode === 'side' ? j < ROWS && i >= 6 : i >= 0 && i < 6 && j >= 5;
+    r.tgt = 0;
+    // outer side walls of the printed block: left always, right too when building upward
+    r.side = j < ROWS && i < 0 ? -1 : st.mode === 'up' && j < ROWS && i >= 6 ? 1 : 0;
+    r.dw = r.side < 0 ? -1 - i : i - 6;
+    rods.push(r);
+  }
+}
+const P1 = () => upRows * ROWT, P2 = () => NP() * st.iv + SC() + 0.3, SC = () => Math.min(0.5, st.iv / 3);
+const ACT = { heat: [['heat', HEAT]], light: [['dye', 3], ['light', 12]] };
+const VRX = 2.5 * CW, VRY = 2 * VRX;   // focal voxel: 1 µm wide (5 bands), twice as tall
+const PROF = [90, 70, 50, 30, 20, 10].map(v => v / 90);
+const bandTh = () => PROF.slice(0, CPP()).map(p => thEff(st.iv) * p);
+// how strongly the second domain differs from the upright one: mean sin²θ over the frozen bands,
+// times the order left by their spread (P2 of each band's deviation from the mean). 0.4 µm gives uneven bands, so less.
+const aniso = () => { const b = bandTh(), m = b.reduce((a, x) => a + x, 0) / b.length, r = x => x * Math.PI / 180;
+  const s2 = b.reduce((a, x) => a + Math.sin(r(x)) ** 2, 0) / b.length;
+  const p2 = b.reduce((a, x) => a + (3 * Math.cos(r(x - m)) ** 2 - 1) / 2, 0) / b.length;
+  return s2 * p2; };
+const avgTh = () => { const b = bandTh(); return b.reduce((a, x) => a + x, 0) / b.length; };
+const PNUM = { up: 0, sd: 1, wash: 2, heat: 3, dye: 3, light: 3, end: 4 };
+const seqOf = () => [['up', P1()], ['sd', P2()], ['wash', WASH], ...ACT[st.act], ['end', HOLD]];
+const total = () => seqOf().reduce((a, x) => a + x[1], 0);
+
+function phase(T) {
+  const seq = seqOf(), actDur = ACT[st.act].reduce((a, x) => a + x[1], 0);
+  let acc = 0, actStart = 0;
+  for (let n = 0; n < seq.length; n++) {
+    const [key, d] = seq[n];
+    if (key === ACT[st.act][0][0]) actStart = acc;
+    if (T < acc + d || n === seq.length - 1) {
+      const p = PNUM[key], t = T - acc;
+      return { p, key, t, f: p === 3 ? (T - actStart) / actDur : p === 4 ? 1 : t / d };
+    }
+    acc += d;
+  }
+}
+// second domain: layer k is scanned in SC seconds starting at k*I, then the laser waits until (k+1)*I
+function sdState(t) {
+  // the laser first waits one return time next to the upright wall, then pass k is scanned at (k+1)*I
+  const I = st.iv, S = SC(), kk = Math.min(NP() - 1, Math.floor(t / I) - 1);
+  if (kk < 0) return { kk: -1, w: t, scanning: false, f: 0, wait: Math.max(0, I - t), done: 0 };
+  const w = t - (kk + 1) * I;
+  return { kk, w, scanning: w < S, f: Math.min(1, w / S), wait: Math.max(0, I - w), done: kk + (w >= S ? 1 : 0) };
+}
+const tempAt = t => t < 7 ? 25 + 195 * t / 7 : t < 9 ? 220 : 220 - 195 * (t - 9) / 5;
+const LON = 8, lightPeak = 25 + 195 * (1 - Math.exp(-LON / 1.2));
+const lightTemp = t => t < LON ? 25 + 195 * (1 - Math.exp(-t / 1.2)) : 25 + (lightPeak - 25) * Math.exp(-(t - LON) / 0.8);
+const strainAt = T => Math.max(0, Math.min(1, (T - 105) / 115)) * 0.20;
+
+// deformation of the printed part during heat
+function deformer(ph) {
+  if (ph.p < 3 || ph.key === 'dye') return null;
+  const temp = ph.key === 'heat' ? tempAt(ph.t) : ph.key === 'light' ? lightTemp(ph.t) : 25, s = strainAt(temp), th = avgTh() * Math.PI / 180;
+  const cx = X0 + 6 * CW, Hs = ROWS * RH;
+  if (st.mode === 'side') {
+    const em = s * (1 + Math.cos(th) ** 2) / 2;
+    const beta = 1.144 * s * 100 * aniso() * Math.PI / 180;
+    const kap = beta / (Hs * (1 - em));
+    return { temp, s, beta: beta * 180 / Math.PI, map(x, y) {
+      const u = x - cx, v = (BASE - y) * (1 - em);
+      if (kap < 1e-7) return [x, BASE - v, 0];
+      const p = kap * v;
+      return [cx - (1 - Math.cos(p)) / kap + u * Math.cos(p), BASE - Math.sin(p) / kap - u * Math.sin(p), p];
+    } };
+  }
+  const hu = 5 * RH, c2 = Math.cos(th) ** 2;
+  return { temp, s, beta: 0, map(x, y) {
+    const v = BASE - y;
+    const vv = v <= hu ? v * (1 - s) : hu * (1 - s) + (v - hu) * (1 - s * c2);
+    return [x, BASE - vv, 0];
+  } };
+}
+
+// diffusing monomers
+let dots = [];
+function spawnDots(lx, ly, horiz) {
+  for (let n = 0; n < 2; n++) {
+    if (horiz) dots.push({ x: lx + 20 + Math.random() * 90, y: BASE - Math.random() * ROWS * RH, vx: -(30 + Math.random() * 40), vy: 0, life: 1 });
+    else dots.push({ x: X0 + Math.random() * 6 * CW, y: ly - 20 - Math.random() * 80, vx: 0, vy: 30 + Math.random() * 40, life: 1 });
+  }
+}
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function tag(text, x, y, color, align) {
+  ctx.font = '500 13px "IBM Plex Sans",system-ui,sans-serif';
+  const w = ctx.measureText(text).width + 14, bx = align === 'r' ? x - w : x;
+  ctx.fillStyle = 'rgba(14,19,26,.9)'; rr(bx, y - 11, w, 22, 5); ctx.fill();
+  ctx.fillStyle = color; ctx.fillText(text, bx + 7, y + 4.5);
+}
+function mixCol(th) { const m = Math.sin(th * Math.PI / 180) ** 2; const c = (a, b) => Math.round(a + (b - a) * m);
+  return [`rgba(${c(56,140)},${c(138,62)},${c(120,140)},.55)`, `rgb(${c(95,217)},${c(208,139)},${c(180,224)})`]; }
+
+function poly(pts, def) { ctx.beginPath(); pts.forEach(([x, y], n) => { const q = def ? def.map(x, y) : [x, y]; n ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); }
+function rectPts(x1, y1, x2, y2) { const p = [], N = 14;
+  for (let n = 0; n < N; n++) p.push([x1 + (x2 - x1) * n / N, y2]);
+  for (let n = 0; n < N; n++) p.push([x2, y2 + (y1 - y2) * n / N]);
+  for (let n = 0; n < N; n++) p.push([x2 - (x2 - x1) * n / N, y1]);
+  for (let n = 0; n < N; n++) p.push([x1, y1 + (y2 - y1) * n / N]);
+  return p; }
+
+let last = performance.now(), avgDisp = 0;
+function frame(now) {
+  const dtw = Math.min(0.05, (now - last) / 1000); last = now;
+  let ph = phase(st.T);
+  if (st.playing) {
+    st.T += dtw * (ph.p === 1 ? Math.min(1, Math.max(0.1, st.iv / 0.5)) : st.speed);
+    const [a, b] = st.loop === null ? [0, total()] : stageRange(st.loop);
+    if (st.T >= b || st.T < a) { st.T = a; dots = []; rods.forEach(r => { r.a = r.j0; r.tgt = 0; }); }
+    ph = phase(st.T);
+  }
+  draw(ph, dtw);
+  ui(ph);
+  requestAnimationFrame(frame);
+}
+
+function draw(ph, dtw) {
+  const def = deformer(ph), heatK = def ? Math.max(0, (def.temp - 25) / 195) : 0;
+  ctx.clearRect(0, 0, W, H);
+  // background + heat glow
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d1218'); g.addColorStop(1, '#111820');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const lit = st.act === 'light';
+  if (heatK > 0) { const gy = lit ? BASE - ROWS * RH / 2 : BASE + 40, hg = ctx.createRadialGradient(600, gy, 10, 600, gy, lit ? 330 : 520);
+    hg.addColorStop(0, `rgba(255,120,50,${.35 * heatK})`); hg.addColorStop(1, 'rgba(255,120,50,0)'); ctx.fillStyle = hg; ctx.fillRect(0, 0, W, H); }
+
+  const t2 = ph.p === 1 ? ph.t : ph.p > 1 ? P2() : -1;
+  const I = st.iv, thF = avgTh(), band = bandTh();
+  const washA = ph.p < 2 ? 1 : ph.p === 2 ? 1 - ph.f : 0;
+  const k = dtw > 0 ? 1 - Math.exp(-dtw * 9) : 1;
+
+  // rod states
+  for (const r of rods) {
+    r.tw = r.role === 'sd' ? P1() + (Math.floor(r.k / CPP()) + 1) * I + r.f * SC() : r.tw;
+    r.frozen = r.role && st.T >= r.tw;
+    if (r.frozen) { r.a = r.role === 'up' ? r.j0 * .3 : band[r.k % CPP()] + r.jf; continue; }
+    let target = r.j0;
+    if (t2 >= 0 && r.lane) {
+      // layers already frozen at this rod's height, and time since the newest of them
+      const S = SC(), n = Math.max(0, Math.min(NP(), Math.floor((t2 - r.f * S) / I)));
+      const e = t2 - (n * I + r.f * S), d = r.k - n * CPP();
+      // the turn reaches several columns ahead of the wall, weaker with distance (90/70/50/30/20/10)
+      if (e > 0 && d >= 0 && d < PROF.length) r.tgt = Math.max(r.tgt, thEff(e) * PROF[d]);
+      target = r.tgt + r.j0 * (1 - Math.min(1, r.tgt / 20)) ;
+    }
+    if (r.side && r.dw < PROF.length) {
+      // monomers also diffuse in through the side wall once that row exists; these molecules turn the other way and are never frozen
+      const tw0 = r.j < upRows ? r.j * ROWT : P1() + (r.j - 5) * I;
+      const e = st.T - tw0;
+      if (e > 0 && st.T > 0) target = r.side * theta(e) * PROF[r.dw] + r.j0 * .3;
+    }
+    r.a += (target - r.a) * k;
+  }
+
+  // filled domains
+  const sdS = ph.p === 1 ? sdState(ph.t) : null;
+  const fullC = ph.p >= 2 ? NL : sdS ? (sdS.kk + (sdS.scanning ? 0 : 1)) * CPP() : 0;
+  const partF = sdS && sdS.scanning ? sdS.f : 0, c0 = sdS ? sdS.kk * CPP() : 0;
+  const sdDone = Math.min(NL, fullC + partF * CPP());
+  const [fillS, strokeS] = mixCol(thF);
+  const upF = ph.p === 0 ? ph.t / ROWT : upRows;
+  const top = BASE - ROWS * RH;
+  ctx.lineWidth = 1.5;
+  if (def) { ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(200,210,220,.35)'; ctx.strokeRect(X0, top, (st.mode === 'side' ? 12 : 6) * CW, BASE - top); ctx.setLineDash([]); }
+  const drawBlock = (pts, fill, stroke) => { poly(pts, def); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.stroke(); };
+  if (upF > 0) {
+    const full = Math.floor(upF), part = upF - full;
+    if (full > 0) drawBlock(rectPts(X0, BASE - full * RH, X0 + 6 * CW, BASE), 'rgba(56,138,120,.55)', '#5fd0b4');
+    if (part > 0 && full < upRows) drawBlock(rectPts(X0, BASE - (full + 1) * RH, X0 + 6 * CW * part, BASE - full * RH), 'rgba(56,138,120,.55)', '#5fd0b4');
+  }
+  if (sdDone > 0) {
+    const C = CPP();
+    if (st.mode === 'side') {
+      if (fullC > 0) drawBlock(rectPts(X0 + 6 * CW, top, X0 + (6 + fullC) * CW, BASE), fillS, strokeS);
+      if (partF > 0) drawBlock(rectPts(X0 + (6 + c0) * CW, BASE - partF * ROWS * RH, X0 + (6 + c0 + C) * CW, BASE), fillS, strokeS);
+    } else {
+      const yb = BASE - 5 * RH;
+      if (fullC > 0) drawBlock(rectPts(X0, yb - fullC * RH, X0 + 6 * CW, yb), fillS, strokeS);
+      if (partF > 0) drawBlock(rectPts(X0, yb - (c0 + C) * RH, X0 + 6 * CW * partF, yb - c0 * RH), fillS, strokeS);
+    }
+  }
+
+  // network strands between frozen neighbours
+  ctx.strokeStyle = 'rgba(220,240,235,.22)'; ctx.lineWidth = 1;
+  const idx = new Map(); rods.forEach(r => idx.set(r.i + ',' + r.j, r));
+  ctx.beginPath();
+  for (const r of rods) {
+    if (!r.frozen) continue;
+    const vert = r.role === 'sd' && thF > 45, nb = idx.get(vert ? r.i + ',' + (r.j + 1) : (r.i + 1) + ',' + r.j);
+    if (!nb || !nb.frozen || nb.role !== r.role) continue;
+    const a = def ? def.map(r.x, r.y) : [r.x, r.y], b = def ? def.map(nb.x, nb.y) : [nb.x, nb.y];
+    const mx = (a[0] + b[0]) / 2 + (vert ? 3 : 0), my = (a[1] + b[1]) / 2 + (vert ? 0 : 3);
+    ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(mx, my, b[0], b[1]);
+  }
+  ctx.stroke();
+
+  // rods
+  for (const r of rods) {
+    let alpha = r.frozen ? 1 : washA;
+    if (alpha <= 0.01) continue;
+    let x = r.x, y = r.y, rot = r.a;
+    if (r.frozen && def) { const q = def.map(r.x, r.y); x = q[0]; y = q[1]; rot -= q[2] * 180 / Math.PI;
+      // order drops on heating: each rod wanders off the director, more as contraction grows; it recovers on cooling
+      // thermal agitation grows with temperature; lost order (static spread) grows with contraction
+      const hk = Math.max(0, (def.temp - 25) / 195), D = def.s / 0.20 * 30, tt = performance.now() / 1000;
+      rot += D * 0.7 * r.dz + hk * 28 * (Math.sin(tt * 7.3 + r.wp) * .6 + Math.sin(tt * 13.1 + r.wp * 2.3) * .4);
+      x += hk * 3 * Math.sin(tt * 11 + r.wp * 3); y += hk * 0.5 * Math.cos(tt * 9.4 + r.wp * 5); }
+    const sh = r.frozen && def ? 1 - def.s * Math.cos((rot) * Math.PI / 180) ** 2 * .9 : 1;
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(rot * Math.PI / 180);
+    ctx.fillStyle = r.c; rr(-3, -8.5 * sh, 6, 17 * sh, 3); ctx.fill();
+    if (r.frozen) { ctx.strokeStyle = 'rgba(80,20,10,.55)'; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  // dye loading and illumination
+  const dyeK = st.act !== 'light' || ph.p < 3 ? 0 : ph.key === 'dye' ? ph.t / 1.5 : 1;
+  if (dyeK > 0) {
+    const wB = (st.mode === 'side' ? 12 : 6) * CW;
+    poly(rectPts(X0, top, X0 + wB, BASE), def); ctx.fillStyle = `rgba(240,120,40,${.28 * Math.min(1, dyeK)})`; ctx.fill();
+    ctx.fillStyle = '#ff9a3c';
+    for (let n = 0; n < 160; n++) {
+      if (rnd(n + 500) > Math.min(1, dyeK)) continue;
+      const q = [X0 + rnd(n + 600) * wB, BASE - rnd(n + 700) * (BASE - top)], m = def ? def.map(q[0], q[1]) : q;
+      ctx.globalAlpha = ph.key === 'dye' ? .9 : .45; ctx.beginPath(); ctx.arc(m[0], m[1], 1.8, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  const lightOn = st.act === 'light' && ph.key === 'light' && ph.t < LON;
+  if (lightOn) {
+    const a = Math.min(1, ph.t * 3), lg = ctx.createLinearGradient(0, 0, 0, BASE);
+    lg.addColorStop(0, `rgba(140,210,255,${.05 * a})`); lg.addColorStop(1, `rgba(140,210,255,${.22 * a})`);
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(X0 - 140, 0); ctx.lineTo(X0 + 12 * CW + 140, 0); ctx.lineTo(X0 + 12 * CW + 30, BASE); ctx.lineTo(X0 - 30, BASE); ctx.fill();
+  }
+
+  // monomers
+  let laser = null;
+  if (ph.p === 0) { const row = Math.floor(ph.t / ROWT), f = ph.t / ROWT - row; laser = { x: X0 + f * 6 * CW, y: BASE - (row + 1) * RH + VRY, rx: VRX, ry: VRY }; }
+  if (ph.p <= 1 && st.playing && Math.random() < .5) {
+    const hb = ph.p === 0 ? Math.min(upRows, ph.t / ROWT) * RH : (st.mode === 'side' ? ROWS : 5 + sdDone) * RH;
+    if (hb > 4) dots.push({ x: X0 - 15 - Math.random() * 90, y: BASE - Math.random() * hb, vx: 30 + Math.random() * 40, vy: 0, life: 1, L: true });
+  }
+  if (ph.p === 1) {
+    const kk = sdS.kk, f = sdS.f;
+    const C = CPP(), mid = kk * C + C / 2;
+    // the beam is 5 bands wide (1 µm); its leading edge sits on the new front, the rest re-exposes cured network
+    const lead = kk * C + C;
+    // the focal voxel is always an upright ellipse (long axis along the beam), whichever way the pass steps
+    if (sdS.scanning) laser = st.mode === 'side' ? { x: X0 + (6 + lead) * CW - VRX, y: BASE - f * ROWS * RH, rx: VRX, ry: VRY }
+      : { x: X0 + f * 6 * CW, y: BASE - (5 + lead) * RH + VRY, rx: VRX, ry: VRY };
+    if (st.playing && Math.random() < .9) spawnDots(X0 + (6 + fullC) * CW, BASE - (5 + fullC) * RH, st.mode === 'side');
+  }
+  const front = st.mode === 'side' ? X0 + (6 + sdDone) * CW : BASE - (5 + sdDone) * RH;
+  ctx.fillStyle = '#7fb4ff';
+  dots = dots.filter(d => {
+    d.x += d.vx * dtw * .3; d.y += d.vy * dtw * .3; d.life -= dtw * .5;
+    if (ph.p > 1 || d.life <= 0 || (d.L ? d.x > X0 : st.mode === 'side' ? d.x < front : d.y > front)) return false;
+    ctx.globalAlpha = Math.min(1, d.life * 2) * .9; ctx.beginPath(); ctx.arc(d.x, d.y, 2.2, 0, 7); ctx.fill(); return true;
+  });
+  ctx.globalAlpha = 1;
+
+  // laser
+  if (laser) {
+    const { x: lx, y: ly, rx, ry } = laser, top = ly - ry;
+    const bg = ctx.createLinearGradient(0, 0, 0, top); bg.addColorStop(0, 'rgba(255,200,190,.05)'); bg.addColorStop(1, 'rgba(255,120,100,.22)');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(lx - rx - 60, 0); ctx.lineTo(lx + rx + 60, 0); ctx.lineTo(lx + rx, top + 4); ctx.lineTo(lx - rx, top + 4); ctx.fill();
+    ctx.save(); ctx.translate(lx, ly); ctx.scale(rx / 40, ry / 40);
+    const gl = ctx.createRadialGradient(0, 0, 0, 0, 0, 40); gl.addColorStop(0, 'rgba(255,255,255,.95)'); gl.addColorStop(.35, 'rgba(255,170,120,.7)'); gl.addColorStop(1, 'rgba(255,80,60,0)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.fill(); ctx.restore();
+  }
+
+  // glass
+  const gg = ctx.createLinearGradient(0, BASE, 0, H); gg.addColorStop(0, heatK > 0 && !lit ? `rgba(255,140,70,${.25 + .4 * heatK})` : 'rgba(170,200,220,.18)'); gg.addColorStop(1, 'rgba(170,200,220,.03)');
+  ctx.fillStyle = gg; ctx.fillRect(0, BASE, W, H - BASE);
+  ctx.fillStyle = heatK > 0 && !lit ? `rgba(255,190,140,${.5 + .5 * heatK})` : 'rgba(210,225,240,.7)'; ctx.fillRect(0, BASE, W, 1.5);
+
+  // labels
+  tag('glass', 70, BASE + 22, '#c9d4de');
+  if (washA > .05) tag('liquid-crystal precursor', 1180, 150, '#f2c14e', 'r');
+  if (laser) tag('laser voxel · 1 µm wide', laser.x + laser.rx + 8, Math.max(24, Math.min(BASE - 20, laser.y)), '#ffb3a8');
+  if (st.T > 0.6) { const q = def ? def.map(X0, BASE - 5 * RH) : [X0, BASE - 5 * RH]; tag('printed network', q[0] - 10, q[1], '#8ee6cf', 'r'); }
+  if (ph.p === 1 && dots.length) {
+    if (st.mode === 'side') tag('monomers diffuse in', Math.min(1000, front + 60), BASE - 70, '#9cc3ff');
+    else tag('monomers diffuse in', X0 + 6 * CW + 20, front - 60, '#9cc3ff');
+  }
+  if (heatK > 0 && !lit) tag('heat', 600 - 18, BASE + 22, '#ffb07a');
+  if (dyeK > 0 && ph.key === 'dye') tag('azo dye soaks in', X0 + (st.mode === 'side' ? 12 : 6) * CW + 16, BASE - 200, '#ffb27a');
+  if (lightOn) tag('light on', 600 + 140, 30, '#a8dcff');
+  if (heatK > 0 && lit) tag('photothermal heating', X0 - 14, BASE - 60, '#ffb07a', 'r');
+  if (ph.p >= 2) drawInset(ph, def, ph.p === 2 ? ph.f : 1);
+  if (sdS && !sdS.scanning && sdS.done < NP()) {
+    const msg = `laser off · waiting for the LC to turn · ${sdS.wait.toFixed(1)} s`;
+    ctx.font = '600 15px "IBM Plex Sans",system-ui,sans-serif';
+    const w = ctx.measureText(msg).width + 24;
+    ctx.fillStyle = 'rgba(42,22,23,.92)'; rr(600 - w / 2, 18, w, 30, 15); ctx.fill();
+    ctx.strokeStyle = '#ff5a4e'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#ffd0c8'; ctx.fillText(msg, 600 - w / 2 + 12, 38);
+    ctx.fillStyle = '#ff5a4e'; ctx.fillRect(600 - w / 2 + 15, 45, (w - 30) * (1 - sdS.wait / (st.iv - SC())), 2);
+  }
+}
+
+// inset: mesogens crosslinked at their ends; heat widens their sideways range and shrinks the range along the director
+let tipSm = null;
+function drawInset(ph, def, alpha) {
+  // one row of yellow mesogens, each held by a red crosslinker at one tail; the free end swings with heat
+  const bx = 905, by = 30, bw = 280, bh = 396, L = 100, tt = performance.now() / 1000;
+  const hk = def ? Math.max(0, (def.temp - 25) / 195) : 0;
+  const ampD = 5 + 48 * hk;
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(14,19,26,.92)'; rr(bx, by, bw, bh, 10); ctx.fill(); ctx.strokeStyle = '#243040'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#e9edf2'; ctx.font = '600 14px "IBM Plex Sans",system-ui,sans-serif'; ctx.fillText('Inside the network', bx + 14, by + 24);
+  ctx.fillStyle = '#93a0b0'; ctx.font = '12px "IBM Plex Sans",system-ui,sans-serif'; ctx.fillText('One tail anchored, the other end free', bx + 14, by + 41);
+  const ry = by + 256, cols = [bx + 60, bx + 140, bx + 220];
+  const yOf = x => ry + 4 * Math.sin(x * .09);
+  // backbone
+  ctx.strokeStyle = '#6e7fb3'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let x = bx + 14; x <= bx + bw - 14; x += 4) { const y = yOf(x) + hk * 1.5 * Math.sin(tt * 6 + x * .2); x === bx + 14 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+  ctx.stroke();
+  ctx.save(); rr(bx, by, bw, bh, 10); ctx.clip();
+  const fullTip = ry - 8 - L;
+  let tipSum = 0, sideSum = 0, coldSum = 0;
+  const tips = [];
+  cols.forEach((ax, ci) => {
+    const ay = yOf(ax), sx = ax, sy = ay - 8;
+    const mob = 0.5 + rnd(ci * 13 + 901) * 0.8;                       // each mesogen has its own freedom
+    let range = ampD * mob * Math.PI / 180;
+    // starting tilt: with 0.4 µm the three bands are frozen at 85 / 66 / 47°, i.e. 0 / 19 / 38° short of full alignment
+    const bt = bandTh(), b0 = (bt[0] - (bt[ci] ?? bt[0])) * Math.PI / 180 * (ci === 1 ? -1 : 1);
+    // an already tilted mesogen has less order left to lose, so heat adds less swing to it
+    range *= Math.cos(b0);
+    const a = b0 + range * (0.7 * Math.sin(tt * (2.4 + mob) + ci * 2.2) + 0.3 * Math.sin(tt * 4.7 + ci * 1.3));
+    ctx.fillStyle = 'rgba(242,208,107,.10)'; ctx.beginPath(); ctx.moveTo(sx, sy);
+    ctx.arc(sx, sy, L, -Math.PI / 2 + b0 - range, -Math.PI / 2 + b0 + range); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#9aa3ad'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(sx, sy); ctx.stroke();
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(a);
+    ctx.fillStyle = ci === 1 ? '#f0c08f' : '#f2d06b'; ctx.beginPath(); ctx.ellipse(0, -L / 2, 8, L / 2, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(80,60,20,.55)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -L); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    ctx.fillStyle = '#e5483b'; ctx.beginPath(); ctx.arc(ax, ay, 5, 0, 7); ctx.fill();
+    const tx = sx + Math.sin(a) * L, ty = sy - Math.cos(a) * L;
+    // time-averaged tip height of a long axis swinging ±range: about L(1 − range²/4)
+    tips.push([tx, ty]); tipSum += sy - L * Math.cos(b0) * (1 - range * range / 4);
+    const r0 = 5 * mob * Math.cos(b0) * Math.PI / 180; coldSum += sy - L * Math.cos(b0) * (1 - r0 * r0 / 4); sideSum += Math.abs(Math.sin(a)) * L;
+  });
+  // tip of the long axis: marker on each, cold height dashed, current mean height solid
+  const coldTip = coldSum / tips.length, startH = (ry - 8) - coldTip;
+  const mean = tipSum / tips.length; tipSm = tipSm === null ? mean : tipSm + (mean - tipSm) * .08;
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(200,210,220,.55)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(bx + 14, coldTip); ctx.lineTo(bx + bw - 14, coldTip); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#ff8a7a'; ctx.beginPath(); ctx.moveTo(bx + 14, tipSm); ctx.lineTo(bx + bw - 14, tipSm); ctx.stroke();
+  ctx.restore();
+  tips.forEach(([x, y]) => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); ctx.strokeStyle = '#ff5a4e'; ctx.lineWidth = 2; ctx.stroke(); });
+  // change rate on heating, relative to this hatch's own cold starting height
+  const drop = Math.max(0, tipSm - coldTip), pct = Math.round(drop / startH * 100), startPct = Math.round((1 - startH / L) * 100);
+  if (startPct > 0) { ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(200,210,220,.3)'; ctx.beginPath(); ctx.moveTo(bx + 14, fullTip); ctx.lineTo(bx + bw - 14, fullTip); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(200,210,220,.55)'; ctx.font = '11px "IBM Plex Sans",system-ui,sans-serif'; ctx.fillText(`fully aligned (start is −${startPct}%)`, bx + 14, fullTip - 5); }
+  ctx.font = '12px "IBM Plex Sans",system-ui,sans-serif';
+  ctx.fillStyle = '#f2d06b'; ctx.fillText('mesogen', bx + 14, ry + 24);
+  ctx.fillStyle = '#ff8a7a'; ctx.fillText('crosslinker', bx + bw - 80, ry + 24);
+  // legend for the two tip lines
+  const ly = by + 300;
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(200,210,220,.7)'; ctx.beginPath(); ctx.moveTo(bx + 14, ly - 4); ctx.lineTo(bx + 34, ly - 4); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#c9d4de'; ctx.fillText('cold start', bx + 40, ly);
+  ctx.strokeStyle = '#ff8a7a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx + 120, ly - 4); ctx.lineTo(bx + 138, ly - 4); ctx.stroke();
+  ctx.fillStyle = '#ffb3a8'; ctx.font = '12px "IBM Plex Sans",system-ui,sans-serif'; ctx.fillText('heated', bx + 142, ly);
+  // big read-out of the change rate
+  ctx.fillStyle = '#c9d4de'; ctx.font = '600 14px "IBM Plex Sans",system-ui,sans-serif'; ctx.fillText('Change on heating', bx + 14, ly + 32);
+  ctx.fillStyle = '#ff6b5e'; ctx.font = '700 30px "IBM Plex Mono",monospace';
+  const big = pct ? '−' + pct + '%' : '0%'; ctx.fillText(big, bx + bw - 14 - ctx.measureText(big).width, ly + 36);
+  // arrow showing the drop
+  if (drop > 3) { const axx = bx + bw - 12; ctx.strokeStyle = ctx.fillStyle = '#ff8a7a'; ctx.beginPath(); ctx.moveTo(axx, coldTip); ctx.lineTo(axx, tipSm); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(axx, tipSm); ctx.lineTo(axx - 4, tipSm - 6); ctx.lineTo(axx + 4, tipSm - 6); ctx.fill(); }
+  ctx.fillStyle = '#c3ccd7';
+  const uneven = CPP() > 1;
+  ctx.font = '12px "IBM Plex Sans",system-ui,sans-serif';
+  ctx.fillText(uneven ? '0.4 µm: starts lower and already partly' : '0.2 µm: starts fully aligned and high,', bx + 14, by + 368);
+  ctx.fillText(uneven ? 'disordered, so heating changes it less.' : 'so heating changes it the most.', bx + 14, by + 384);
+  ctx.restore();
+}
+
+// info panel
+const TABS = ['Upright domain', 'Second domain', 'Wash', 'Heat'];
+// start and end time of a stage (0 upright, 1 second domain, 2 wash, 3 heat or dye + light)
+function stageRange(p) {
+  const a = [0, P1(), P1() + P2(), P1() + P2() + WASH][p];
+  const d = [P1(), P2(), WASH, ACT[st.act].reduce((x, y) => x + y[1], 0)][p];
+  return [a, a + d];
+}
+$('tabs').innerHTML = TABS.map((t, n) => `<button class="tab" id="tab${n}" data-p="${n}" aria-pressed="false"><i><b></b></i><span>${t}</span></button>`).join('');
+function ui(ph) {
+  TABS.forEach((_, n) => { const el = $('tab' + n); const p = Math.min(ph.p, 3);
+    el.classList.toggle('on', n === p); el.querySelector('b').style.width = (n < p ? 100 : n === p ? (ph.p === 4 ? 100 : ph.f * 100) : 0) + '%'; });
+  const thF = avgTh(), band = bandTh(), done = ph.p === 0 ? 0 : ph.p === 1 ? sdState(ph.t).done : NP();
+  const def = deformer(ph);
+  $('tab3').querySelector('span').textContent = st.act === 'light' ? 'Dye + light' : 'Heat';
+  const t3 = ph.key === 'dye' ? 'Loading azo dye' : ph.key === 'light' ? (ph.t < LON ? 'Light on: heating from inside' : 'Light off: relaxing')
+    : ph.t >= 9 ? 'Cooling' : 'Heating to 220 °C';
+  const t1 = ph.p === 1 && !sdState(ph.t).scanning && done < NP() ? 'Waiting for the LC to turn' : 'Printing second domain';
+  $('iTitle').textContent = ['Printing upright domain', t1, 'Washing out the precursor', t3, 'Back at room temperature'][ph.p];
+  $('iTheta').textContent = band.length > 1 ? `θ ≈ ${band.map(Math.round).join(' / ')}° per pass · ${word(thF)}` : `θ ≈ ${Math.round(thF)}° · ${word(thF)} · uniform`;
+  $('iFrozen').textContent = done ? `frozen: ${done} of ${NP()} passes · avg ${Math.round(thF)}°` : `no pass frozen yet · ${NP()} passes of ${CPP()} band${CPP() > 1 ? 's' : ''}`;
+  if (def && ph.p === 3) {
+    const s = Math.round(def.s * 100);
+    $('iTemp').textContent = ph.key === 'light' ? `≈ ${Math.round(def.temp)} °C (photothermal) · contraction ${s} %` : `${Math.round(def.temp)} °C · contraction ${s} %`;
+    const hk = Math.max(0, (def.temp - 25) / 195), D = def.s / 0.20 * 30 * 0.7 + hk * 28;
+    $('iOrder').textContent = D < 2 ? 'aligned' : D < 25 ? `thermal jiggling · about ±${Math.round(D)}°` : `strong thermal disorder · about ±${Math.round(D)}°`;
+    $('iBend').textContent = def.s <= 0 ? 'not yet: below the onset temperature' : st.mode === 'up' ? 'none: contracts without bending'
+      : def.beta < 1 ? 'under 1°: tilt too small to bend' : `${Math.round(def.beta)}° toward the upright side${CPP() > 1 ? ' · less: bands unevenly aligned' : ''}`;
+  } else {
+    $('iTemp').textContent = '25 °C · room temperature';
+    $('iBend').textContent = st.act === 'light' ? 'shows under illumination' : 'shows during heating';
+    $('iOrder').textContent = 'aligned';
+  }
+  $('iClock').textContent = ph.p <= 1 ? `print clock ${(st.T).toFixed(1)} s${ph.p === 1 ? (st.iv < 0.5 ? ' · slowed for visibility' : ' · real time') : ' (sped up)'}` : 'after printing · time-lapse, not to scale';
+}
+
+// controls
+function reset() { layout(); buildRods(); st.T = 0; dots = []; }
+const ivEl = $('iv');
+ivEl.addEventListener('input', () => { st.iv = +ivEl.value; $('ivOut').textContent = st.iv < 1 ? Math.round(st.iv * 1000) + ' ms' : st.iv.toFixed(1) + ' s'; reset(); });
+function seg(id, key, conv) { $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); st[key] = conv(b.dataset.v); reset(); }); }
+seg('mode', 'mode', v => v); seg('hatch', 'hatch', v => v); seg('act', 'act', v => v);
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  const p = +b.dataset.p; st.loop = st.loop === p ? null : p;
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-pressed', +t.dataset.p === st.loop));
+  st.T = st.loop === null ? 0 : stageRange(p)[0]; dots = []; rods.forEach(r => { r.a = r.j0; r.tgt = 0; });
+  st.playing = true; $('play').textContent = 'Pause';
+  $('iLoop').textContent = st.loop === null ? 'Click a stage above to loop it.' : `Looping: ${$('tab' + p).textContent}. Click it again to play all.`;
+});
+$('play').addEventListener('click', () => { st.playing = !st.playing; $('play').textContent = st.playing ? 'Pause' : 'Play'; });
+$('restart').addEventListener('click', () => {
+  // restart always goes back to the very beginning and leaves any stage loop
+  st.loop = null; document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-pressed', 'false'));
+  $('iLoop').textContent = 'Click a stage above to loop it.'; tipSm = null;
+  reset(); st.playing = true; $('play').textContent = 'Pause'; });
+$('spd').addEventListener('change', e => st.speed = +e.target.value);
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { st.speed = 1; $('spd').value = '1'; }
+
+// sharp canvas
+function size() { const d = Math.min(2, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+size(); addEventListener('resize', size);
+reset();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
